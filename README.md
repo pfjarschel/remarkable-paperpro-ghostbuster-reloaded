@@ -45,7 +45,7 @@ Because many users bought their devices second-hand or live in countries where r
 
 ## 📋 Prerequisites
 
-1. A **reMarkable Paper Pro** running firmware `3.28.0.169` or `3.29.0.148` (the installer rejects other versions rather than applying mismatched patches).
+1. A **reMarkable Paper Pro** running firmware `3.28.0.169` or `3.29.0.148` (the installer rejects other versions rather than applying mismatched patches). On 3.29 the Stylus Eraser and 5-Finger Gesture modules load the same patches as on 3.28 but are not yet confirmed on a device; if a patch does not match the firmware, qmldiff leaves that screen unpatched rather than breaking it.
 2. SSH access enabled on your tablet (via USB or Wi-Fi).
 3. **[XOVI](https://github.com/asivery/xovi)** and **qt-resource-rebuilder** installed on the device.
 

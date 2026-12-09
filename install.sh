@@ -52,7 +52,14 @@ case "$FIRMWARE" in
     3.28.0.169|3.29.0.148) DIST_DIR="${SCRIPT_DIR}/dist/${FIRMWARE}" ;;
     *) echo "ERROR: Firmware ${FIRMWARE:-unknown} is not supported. No files changed."; exit 1 ;;
 esac
-echo "Firmware: ${FIRMWARE}"
+echo -e "      Firmware: ${BOLD}${FIRMWARE}${RESET}"
+
+# A module is offered only if it has been built for this firmware
+has_module() { [ -f "${DIST_DIR}/ghostbuster-$1.qmd" ]; }
+not_available() {
+    echo -e "   ${YELLOW}Not available for firmware ${FIRMWARE} - skipped.${RESET}"
+    echo ""
+}
 
 # Check if qt-resource-rebuilder directory exists
 echo -e "${BOLD}[2/4] Verifying XOVI / qt-resource-rebuilder setup...${RESET}"
@@ -71,8 +78,10 @@ echo -e "${DIM}GhostBuster is modular. Most users only need the Page and Setting
 echo -e "modules to completely eliminate ghosting in daily use.${RESET}"
 echo ""
 
-INSTALL_PAGE=true
-INSTALL_SETTINGS=true
+INSTALL_PAGE=false
+INSTALL_SETTINGS=false
+has_module page && INSTALL_PAGE=true
+has_module settings && INSTALL_SETTINGS=true
 INSTALL_ERASER=false
 INSTALL_GLOBAL=false
 
@@ -81,49 +90,65 @@ if [ "$AUTO_YES" = true ]; then
 else
     # 1. Page module
     echo -e "${BOLD}1. Page Turns & Navigation Auto-Clear${RESET}"
-    echo -e "   Waits until views finish rendering before refreshing on page turns,"
-    echo -e "   hyperlink jumps, and library folder navigation."
-    echo -e "   ${GREEN}(Recommended)${RESET}"
-    read -rp "   Install Page Turn module? [Y/n]: " ans_page
-    if [[ "$ans_page" =~ ^[Nn]$ ]]; then
-        INSTALL_PAGE=false
+    if has_module page; then
+        echo -e "   Waits until views finish rendering before refreshing on page turns,"
+        echo -e "   hyperlink jumps, and library folder navigation."
+        echo -e "   ${GREEN}(Recommended)${RESET}"
+        read -rp "   Install Page Turn module? [Y/n]: " ans_page
+        if [[ "$ans_page" =~ ^[Nn]$ ]]; then
+            INSTALL_PAGE=false
+        fi
+        echo ""
+    else
+        not_available
     fi
-    echo ""
 
     # 2. Settings module
     echo -e "${BOLD}2. Settings Menu Auto-Clear${RESET}"
-    echo -e "   Debounces the refresh by 400ms when opening and closing device"
-    echo -e "   Settings and document settings (PDF/notebook/ebook)."
-    echo -e "   ${GREEN}(Recommended)${RESET}"
-    read -rp "   Install Settings module? [Y/n]: " ans_settings
-    if [[ "$ans_settings" =~ ^[Nn]$ ]]; then
-        INSTALL_SETTINGS=false
+    if has_module settings; then
+        echo -e "   Debounces the refresh by 400ms when opening and closing device"
+        echo -e "   Settings and document settings (PDF/notebook/ebook)."
+        echo -e "   ${GREEN}(Recommended)${RESET}"
+        read -rp "   Install Settings module? [Y/n]: " ans_settings
+        if [[ "$ans_settings" =~ ^[Nn]$ ]]; then
+            INSTALL_SETTINGS=false
+        fi
+        echo ""
+    else
+        not_available
     fi
-    echo ""
 
     # 3. Eraser module
     echo -e "${BOLD}3. Stylus Eraser Auto-Clear${RESET}"
-    echo -e "   Triggers a full hardware refresh ~400ms after lifting the eraser."
-    echo -e "   Usually unnecessary for light note-taking, but recommended if you"
-    echo -e "   notice persistent green/black ghosting when erasing strokes."
-    echo -e "   ${DIM}(Optional - default disabled)${RESET}"
-    read -rp "   Install Stylus Eraser module? [y/N]: " ans_eraser
-    if [[ "$ans_eraser" =~ ^[Yy]$ ]]; then
-        INSTALL_ERASER=true
+    if has_module eraser; then
+        echo -e "   Triggers a full hardware refresh ~400ms after lifting the eraser."
+        echo -e "   Usually unnecessary for light note-taking, but recommended if you"
+        echo -e "   notice persistent green/black ghosting when erasing strokes."
+        echo -e "   ${DIM}(Optional - default disabled)${RESET}"
+        read -rp "   Install Stylus Eraser module? [y/N]: " ans_eraser
+        if [[ "$ans_eraser" =~ ^[Yy]$ ]]; then
+            INSTALL_ERASER=true
+        fi
+        echo ""
+    else
+        not_available
     fi
-    echo ""
 
     # 4. Global 5-finger gesture
     echo -e "${BOLD}4. System-Wide 5-Finger Force Clear Gesture${RESET}"
-    echo -e "   Enables a 5-finger screen tap gesture anywhere (Library, Documents,"
-    echo -e "   Settings) for an immediate full hardware clear without breaking touch."
-    echo -e "   Not usually needed with auto-clears, but great as an on-demand fallback."
-    echo -e "   ${DIM}(Optional - default disabled)${RESET}"
-    read -rp "   Install 5-Finger Gesture module? [y/N]: " ans_global
-    if [[ "$ans_global" =~ ^[Yy]$ ]]; then
-        INSTALL_GLOBAL=true
+    if has_module global; then
+        echo -e "   Enables a 5-finger screen tap gesture anywhere (Library, Documents,"
+        echo -e "   Settings) for an immediate full hardware clear without breaking touch."
+        echo -e "   Not usually needed with auto-clears, but great as an on-demand fallback."
+        echo -e "   ${DIM}(Optional - default disabled)${RESET}"
+        read -rp "   Install 5-Finger Gesture module? [y/N]: " ans_global
+        if [[ "$ans_global" =~ ^[Yy]$ ]]; then
+            INSTALL_GLOBAL=true
+        fi
+        echo ""
+    else
+        not_available
     fi
-    echo ""
 fi
 
 # Prepare files to copy
@@ -132,25 +157,13 @@ trap 'rm -rf "${TEMP_DEPLOY}"' EXIT
 
 SELECTED_COUNT=0
 
-if [ "$INSTALL_PAGE" = true ]; then
-    cp "${DIST_DIR}/ghostbuster-page.qmd" "${TEMP_DEPLOY}/"
-    SELECTED_COUNT=$((SELECTED_COUNT + 1))
-fi
-
-if [ "$INSTALL_SETTINGS" = true ]; then
-    cp "${DIST_DIR}/ghostbuster-settings.qmd" "${TEMP_DEPLOY}/"
-    SELECTED_COUNT=$((SELECTED_COUNT + 1))
-fi
-
-if [ "$INSTALL_ERASER" = true ]; then
-    cp "${DIST_DIR}/ghostbuster-eraser.qmd" "${TEMP_DEPLOY}/"
-    SELECTED_COUNT=$((SELECTED_COUNT + 1))
-fi
-
-if [ "$INSTALL_GLOBAL" = true ]; then
-    cp "${DIST_DIR}/ghostbuster-global.qmd" "${TEMP_DEPLOY}/"
-    SELECTED_COUNT=$((SELECTED_COUNT + 1))
-fi
+for mod in page settings eraser global; do
+    var="INSTALL_$(echo "$mod" | tr '[:lower:]' '[:upper:]')"
+    if [ "${!var}" = true ]; then
+        cp "${DIST_DIR}/ghostbuster-${mod}.qmd" "${TEMP_DEPLOY}/"
+        SELECTED_COUNT=$((SELECTED_COUNT + 1))
+    fi
+done
 
 # Clean up previous GhostBuster extensions on device so unselected modules are removed
 ssh -n "${SSH_TARGET}" "rm -f ${REMOTE_DEST}/ghostbuster-*.qmd"
