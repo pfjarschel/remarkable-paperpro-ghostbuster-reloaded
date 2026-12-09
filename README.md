@@ -45,7 +45,7 @@ Because many users bought their devices second-hand or live in countries where r
 
 ## 📋 Prerequisites
 
-1. A **reMarkable Paper Pro** running firmware `3.28.0.169` or `3.29.0.148` (the installer rejects other versions rather than applying mismatched patches). On 3.29 the Stylus Eraser and 5-Finger Gesture modules load the same patches as on 3.28 but are not yet confirmed on a device; if a patch does not match the firmware, qmldiff leaves that screen unpatched rather than breaking it.
+1. A **reMarkable Paper Pro**. The patches are not tied to a firmware version: they keep working across updates as long as the screens they touch are still there (see [Firmware compatibility](#-firmware-compatibility)).
 2. SSH access enabled on your tablet (via USB or Wi-Fi).
 3. **[XOVI](https://github.com/asivery/xovi)** and **qt-resource-rebuilder** installed on the device.
 
@@ -61,7 +61,7 @@ cd remarkable-paperpro-ghostbuster-reloaded
 ./install.sh
 ```
 
-The installer selects the patches for the tablet's exact firmware version and guides you through each module. It requires key-based SSH access; with password-only SSH, copy the matching files from `dist/<firmware>/` to `/home/root/xovi/exthome/qt-resource-rebuilder/` and run `/home/root/xovi/start`.
+The installer guides you through each module, deploys them, restarts the interface and then checks the tablet's log to confirm every patch applied on your firmware; any module that doesn't fit is removed automatically and reported. It requires key-based SSH access; with password-only SSH, copy the files you want from `dist/` to `/home/root/xovi/exthome/qt-resource-rebuilder/` and run `/home/root/xovi/start`. A manual install skips the automatic check; if a screen misbehaves, remove that module's file and run `/home/root/xovi/start` again.
 
 ### Automated / Non-interactive Install
 
@@ -85,17 +85,35 @@ To remove all GhostBuster modules and restore stock behavior:
 
 ---
 
-## 🛠️ Building & Porting to Newer Firmware
+## 🔄 Firmware compatibility
 
-The human-readable source diffs are located in `src/` (updated for 3.29; the 3.28 builds remain in `dist/3.28.0.169/`). Do not force `QtQuick 2.0` into the 3.29 patches: it hides `Connections.enabled` and breaks Navigator QML. To compile/hash for another firmware version:
+GhostBuster doesn't ship per-firmware builds. The patches refer to screens and functions by name, and the firmware-specific part (the `hashtab` that maps those names) is generated on your tablet by XOVI. So whatever firmware XOVI supports, GhostBuster can try.
 
-1. Extract the firmware's `hashtab` using `qmldiff` or copy `/home/root/xovi/exthome/qt-resource-rebuilder/hashtab` from your tablet.
+What can still change between firmware versions is the screens themselves. Each patch only inserts a line or two into reMarkable's own code instead of replacing it, so stock behavior added in newer firmware is kept. If an update moves or renames something a module relies on:
+
+* qmldiff leaves that screen **stock** (it never applies a half-matching patch), and
+* the installer detects it in the log, removes that module and tells you which one.
+
+Most minor updates should leave these screens alone. After a major redesign, a module may drop out until its source in `src/` is updated: pull requests are very welcome, and the steps are below.
+
+Running a newer firmware? Opening an issue with the installer's final summary (which modules applied and which were removed) helps everyone know what works.
+
+## 🛠️ Building & Updating Patches
+
+The human-readable source diffs are in `src/`; `dist/` holds the same diffs hashed. Avoid adding imports such as `QtQuick 2.0` that the target file doesn't already use: on newer firmware they can shadow types (e.g. `Connections.enabled`) and break the screen.
+
+1. Copy `/home/root/xovi/exthome/qt-resource-rebuilder/hashtab` from your tablet.
 2. Install [`qmldiff`](https://github.com/asivery/qmldiff).
-3. Run:
+3. Check, then hash into `dist/`:
    ```bash
    qmldiff check-compatibility hashtab src/*.qmd
-   qmldiff hash-diffs hashtab src/*.qmd
+   cp src/*.qmd dist/ && qmldiff hash-diffs hashtab dist/*.qmd
    ```
+4. Optionally, dry-run the patches against the firmware's extracted QML to catch moved code before touching the tablet:
+   ```bash
+   qmldiff apply-diffs --hashtab hashtab <extracted-qml-root> /tmp/patched src/*.qmd
+   ```
+5. Run `bash tests/test_install.sh`, then `./install.sh`: its on-device check confirms the result.
 
 ---
 

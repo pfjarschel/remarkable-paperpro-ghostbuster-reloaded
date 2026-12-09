@@ -84,16 +84,9 @@ AFFECT /qml/device/view/documentview/DocumentView.qml
             LOCATE AFTER STREAM \pageLabelTimer.restart();\ INSERT STREAM \ onPageTurn();\
         END REBUILD
 
-        REPLACE handleDialogGhosting WITH {
-            function handleDialogGhosting(isVisible) {
-                if (isVisible) {
-                    ghostBuster.viewChange(GhostBuster.DocumentViewDialogOpened);
-                } else {
-                    ghostBuster.viewChange(GhostBuster.DocumentViewDialogClosed);
-                    dialogGhostBusterTimer.restart();
-                }
-            }
-        }
+        REBUILD handleDialogGhosting
+            LOCATE AFTER STREAM \ghostBuster.viewChange(GhostBuster.DocumentViewDialogClosed);\ INSERT STREAM \ dialogGhostBusterTimer.restart();\
+        END REBUILD
     END TRAVERSE
 END AFFECT
 

@@ -16,28 +16,10 @@ AFFECT /qml/device/view/settings/Settings.qml
             }
         }
 
-        REPLACE onOpened WITH {
-            function onOpened(configuration) {
-                settingsOpenedTimer.restart();
-
-                root.windowNavigator.open("retail/window/retail-restricted", {
-                    accept: () => {},
-                    reject: () => { root.close() }
-                });
-
-                const {action, index} = configuration;
-                if (action && action === "showSubscription") {
-                    contentItem.showSubscription();
-                    return;
-                }
-                if (action && action === "showCloudSettings") {
-                    _selectedPage = SettingsModel.SettingsPage.Cloud;
-                    return;
-                }
-
-                _selectedPage = index ?? SettingsModel.SettingsPage.General;
-            }
-        }
+        REBUILD onOpened
+            LOCATE BEFORE ALL
+            REPLACE STREAM \ghostBuster.viewChange(GhostBuster.SettingsOpened);\ WITH STREAM \settingsOpenedTimer.restart();\
+        END REBUILD
     END TRAVERSE
 END AFFECT
 
@@ -55,13 +37,10 @@ AFFECT /qt/qml/xofm/modules/settings/qml/SettingsWindow.qml
             }
         }
 
-        REPLACE onVisibleChanged WITH {
-            onVisibleChanged: {
-                if (!visible) {
-                    settingsClosedGhostTimer.restart();
-                }
-            }
-        }
+        REBUILD onVisibleChanged
+            LOCATE BEFORE ALL
+            REPLACE STREAM \ghostBuster.viewChange(GhostBuster.SettingsClosed);\ WITH STREAM \settingsClosedGhostTimer.restart();\
+        END REBUILD
     END TRAVERSE
 END AFFECT
 
